@@ -47,6 +47,10 @@ public class Jar_Limelight_test extends OpMode {
         telemetry.update();
     }
     @Override
+    public void stop() {
+        limelight.stop();
+    }
+    @Override
     public void stop(){
 
     }
