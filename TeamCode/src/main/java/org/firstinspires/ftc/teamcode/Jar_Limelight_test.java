@@ -1,58 +1,90 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.geometry.BezierCurve;
+import com.pedropathing.geometry.BezierLine;
+import com.pedropathing.geometry.Pose;
+import com.pedropathing.paths.PathChain;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.hardware.IMU;
 
-import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
-import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-public class Jar_Limelight_test extends OpMode {
-    private Limelight3A limelight;
-    private IMU imu;
+@Autonomous(name = "Example Pedro Auto", group = "Autos")
+public class ExamplePedroAuto extends OpMode {
 
-    @Override
-    public void init() {
-        limelight = hardwareMap.get(Limelight3A.class,"limelight"); //"Limelight" is the name
-        limelight.pipelineSwitch(0); // Number is april tag
-        imu = hardwareMap.get(IMU.class,"imu");
-        RevHubOrientationOnRobot revHubOrientationOnRobot = new RevHubOrientationOnRobot(com.qualcomm.hardware.rev.RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                com.qualcomm.hardware.rev.RevHubOrientationOnRobot.UsbFacingDirection.FORWARD);
-        imu.initialize(new IMU.Parameters(revHubOrientationOnRobot));
+    private Follower follower;
+    private int pathState = 0;
+
+    // 1. Define field poses: (x inches, y inches, heading in radians)
+    // Field coordinates span 0 to 144 inches
+    private final startPose = new Pose(10.0, 65.0, Math.toRadians(0));
+    private final scorePose = new Pose(38.0, 65.0, Math.toRadians(0));
+    private final Pose parkControlPose = new Pose(35.0, 20.0, Math.toRadians(90));
+    private final Pose parkPose = new Pose(12.0, 15.0, Math.toRadians(90));
+
+    // 2. Declare paths
+    private PathChain scorePath, parkPath;
+
+    // 3. Build paths using BezierLine (straight) and BezierCurve (curved)
+    private void buildPaths() {
+        scorePath = follower.pathBuilder()
+                .addPath(new BezierLine(startPose, scorePose))
+                .setLinearHeadingInterpolation(startPose.getHeading(), scorePose.getHeading())
+                .build();
+
+        parkPath = follower.pathBuilder()
+                .addPath(new BezierCurve(scorePose, parkControlPose, parkPose))
+                .setLinearHeadingInterpolation(scorePose.getHeading(), parkPose.getHeading())
+                .build();
     }
 
     @Override
-    public void start() {
-        limelight.start();
+    public void init() {
+        // Initialize Follower from your Constants file and set starting pose
+        follower = Constants.createFollower(hardwareMap);
+        follower.setStartingPose(startPose);
+        buildPaths();
     }
 
     @Override
     public void loop() {
-        YawPitchRollAngles orientation = imu.getRobotYawPitchRollAngles();
-        limelight.updateRobotOrientation(orientation.getYaw());
-        LLResult result = limelight.getLatestResult();
-        if (result != null && result.isValid()){
-            Pose3D botpose = result.getBotpose_MT2();
-            telemetry.addData("Tx",result.getTx());
-            telemetry.addData("Ty",result.getTy());
-            telemetry.addData("Area",result.getTa());
-            telemetry.addData("BotPose",botpose.toString());
-            telemetry.addData("Yaw", botpose.getOrientation().getYaw());
-        }
-        else{
-            telemetry.addData("Limelight", "No Valid Target");
-        }
+        // Must be called every loop to update localization and motor powers
+        follower.update();
+        autonomousPathUpdate();
+
+        // Optional telemetry for debugging position
+        telemetry.addData("State", pathState);
+        telemetry.addData("X", follower.getPose().getX());
+        telemetry.addData("Y", follower.getPose().getY());
+        telemetry.addData("Heading (deg)", Math.toDegrees(follower.getPose().getHeading()));
         telemetry.update();
     }
-    @Override
-    public void stop() {
-        limelight.stop();
-    }
-    @Override
-    public void stop(){
 
-    }
+    // 4. Simple state machine to run paths sequentially
+    private void autonomousPathUpdate() {
+        switch (pathState) {
+            case 0:
+                // Start driving to the scoring position
+                follower.followPath(scorePath, true); // true = hold endpoint
+                pathState = 1;
+                break;
 
+            case 1:
+                // Wait until the follower finishes the current path
+                if (!follower.isBusy()) {
+                    // Trigger your scoring mechanism (servo/lift) here
+                    follower.followPath(parkPath, true);
+                    pathState = 2;
+                }
+                break;
+
+            case 2:
+                if (!follower.isBusy()) {
+                    // Routine complete
+                    pathState = -1;
+                }
+                break;
+        }
+    }
 }
