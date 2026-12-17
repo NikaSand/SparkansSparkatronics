@@ -7,20 +7,18 @@ import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.opM
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.IMU;
-import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-
+@TeleOp
 public class FieldCentric extends LinearOpMode {
     private DcMotor FRMotor;
     private DcMotor FLMotor;
     private DcMotor BRMotor;
     private DcMotor BLMotor;
-    private DcMotor upIntake;
-    private Servo Turret;
 
     IMU imu;
 
@@ -31,15 +29,11 @@ public class FieldCentric extends LinearOpMode {
         FRMotor = hardwareMap.get(DcMotor.class, "FRMotor");
         BLMotor = hardwareMap.get(DcMotor.class, "BLMotor");
         BRMotor = hardwareMap.get(DcMotor.class, "BRMotor");
-        upIntake = hardwareMap.get(DcMotor.class, "upIntake");
-        Turret = hardwareMap.get(Servo.class, "Turret");
         imu = hardwareMap.get(IMU.class, "imu");
         IMU.Parameters myIMUparameters;
 
         FLMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         FRMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-
-        Turret.setPosition(0);
 
         imu.initialize(
                 new IMU.Parameters(
@@ -59,20 +53,9 @@ public class FieldCentric extends LinearOpMode {
             double y = -gamepad1.left_stick_y;
             double rx = gamepad1.right_stick_x;
 
-            double turretPos = 0;
-
             if (gamepad1.options) {
                 imu.resetYaw();
             }
-            if (gamepad2.right_bumper) {
-                turretPos+= 0.05092592592;
-                Turret.setPosition(turretPos);
-            }
-            if (gamepad2.left_bumper) {
-                turretPos-= 0.05092592592;
-                Turret.setPosition(turretPos);
-            }
-
 
             double heading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
 
